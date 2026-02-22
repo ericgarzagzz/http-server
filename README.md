@@ -6,7 +6,7 @@
 
 Build enough so that a static HTML content can be served through `GET /`. No multi-threads, nothing fancy
 
-- [ ] Create a server that can listen to HTTP requests and dumps the raw request into stdout
+- [X] Create a server that can listen to HTTP requests and dumps the raw request into stdout
 - [ ] Read method, path, and HTTP version from request
 - [ ] Send a hard coded response with a `200 OK` status and mock HTML
 - [ ] Read and parse headers from request
