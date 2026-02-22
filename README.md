@@ -7,7 +7,7 @@
 Build enough so that a static HTML content can be served through `GET /`. No multi-threads, nothing fancy
 
 - [X] Create a server that can listen to HTTP requests and dumps the raw request into stdout
-- [ ] Read method, path, and HTTP version from request
+- [X] Read method, path, and HTTP version from request
 - [ ] Send a hard coded response with a `200 OK` status and mock HTML
 - [ ] Read and parse headers from request
 - [ ] Minimal router: `GET /` returns HTML, `POST /echo` parses the request and sends back the body as the response. Any other route should come back as `404 Not Found`
