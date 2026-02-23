@@ -16,6 +16,9 @@ struct server_request *alloc_server_request ();
 void free_server_request (struct server_request *r);
 
 void parse_request (char *request_buff, struct server_request *request);
+void parse_request_line (char *request_line, struct server_request *request);
+void parse_request_header (char *request_header_line,
+                           struct server_request *request);
 
 int
 main ()
@@ -109,35 +112,59 @@ parse_request (char *request_buff, struct server_request *request)
   char *original = strdup (request_buff);
   char *token;
 
+  bool request_line_parsed = false;
   while ((token = strsep (&original, "\r\n")) != NULL)
     {
-      char *line_original = strdup (token);
-      char *line_token;
-
-      // TODO: Refactor
-      int current_part = 0;
-      while ((line_token = strsep (&line_original, " ")) != NULL)
+      if (!request_line_parsed)
         {
-          if (current_part == 0)
-            {
-              request->method = strdup (line_token);
-            }
-          else if (current_part == 1)
-            {
-              request->path = strdup (line_token);
-            }
-          else if (current_part == 2)
-            {
-              request->http_version = strdup (line_token);
-            }
-
-          ++current_part;
+          parse_request_line (token, request);
+          request_line_parsed = true;
+          continue;
         }
 
-      free (line_original);
+      if (strcmp (token, "") == 0)
+        {
+          continue;
+        }
 
-      return; // Only read first line for now
+      parse_request_header (token, request);
     }
 
   free (original);
+}
+
+void
+parse_request_line (char *request_line, struct server_request *request)
+{
+  char *line_original = strdup (request_line);
+  char *line_token;
+
+  // TODO: Refactor
+  int current_part = 0;
+  while ((line_token = strsep (&line_original, " ")) != NULL)
+    {
+      if (current_part == 0)
+        {
+          request->method = strdup (line_token);
+        }
+      else if (current_part == 1)
+        {
+          request->path = strdup (line_token);
+        }
+      else if (current_part == 2)
+        {
+          request->http_version = strdup (line_token);
+        }
+
+      ++current_part;
+    }
+  free (line_original);
+}
+
+void
+parse_request_header (char *request_header_line,
+                      struct server_request *request)
+{
+  // TODO: Save headers into request structure using hash table
+  printf ("Header: %s\n", request_header_line);
 }
