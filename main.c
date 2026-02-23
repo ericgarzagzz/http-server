@@ -1,3 +1,4 @@
+#include "header_table.h"
 #include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,9 +12,10 @@ struct server_request
   char *method;
   char *path;
   char *http_version;
+  struct header_table *headers;
 };
-struct server_request *alloc_server_request ();
-void free_server_request (struct server_request *r);
+struct server_request *server_request_create ();
+void server_request_destroy (struct server_request *r);
 
 void parse_request (char *request_buff, struct server_request *request);
 void parse_request_line (char *request_line, struct server_request *request);
@@ -59,8 +61,10 @@ main ()
   char buffer[1024] = { 0 };
   read (new_socket, buffer, 1024);
 
-  struct server_request *request = alloc_server_request ();
+  struct server_request *request = server_request_create ();
   parse_request (buffer, request);
+
+  header_table_print (request->headers);
 
   char *response = "HTTP/1.1 200 OK\r\nContent-Type: "
                    "text/html\r\n\r\n<html><head><title>Hello "
@@ -75,7 +79,7 @@ main ()
   printf ("%s \"%s %s %s\" 200\n", time_formatted, request->method,
           request->path, request->http_version);
 
-  free_server_request (request);
+  server_request_destroy (request);
 
   close (new_socket);
   printf ("Connection closed.\n");
@@ -86,15 +90,16 @@ main ()
 }
 
 struct server_request *
-alloc_server_request ()
+server_request_create ()
 {
   struct server_request *r = malloc (sizeof (struct server_request));
   memset (r, 0, sizeof (struct server_request));
+  r->headers = header_table_create ();
   return r;
 }
 
 void
-free_server_request (struct server_request *r)
+server_request_destroy (struct server_request *r)
 {
   if (r == NULL)
     return;
@@ -102,6 +107,7 @@ free_server_request (struct server_request *r)
   free (r->method);
   free (r->path);
   free (r->http_version);
+  header_table_destroy (r->headers);
 
   free (r);
 }
@@ -165,6 +171,26 @@ void
 parse_request_header (char *request_header_line,
                       struct server_request *request)
 {
-  // TODO: Save headers into request structure using hash table
-  printf ("Header: %s\n", request_header_line);
+  char *header_name;
+  char *header_value;
+
+  char *original;
+  char *token, *rest;
+
+  original = strdup (request_header_line);
+  rest = original;
+
+  while (token = strtok_r (rest, ":", &rest))
+    {
+      header_name = strdup (token);
+      char *value = rest;
+      if (value[0] == ' ')
+        {
+          value = &value[1];
+        }
+      header_value = strdup (value);
+      break;
+    }
+
+  header_table_add (request->headers, header_name, header_value);
 }
