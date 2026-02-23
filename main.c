@@ -4,6 +4,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
 
 struct server_request {
 	char *method;
@@ -50,7 +51,16 @@ int main() {
 	struct server_request *request = alloc_server_request();
 	parse_request(buffer, request);
 
-	printf("Method: %s Path: %s HTTP Version: %s\n", request->method, request->path, request->http_version);
+
+	char *response = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>Hello World</title></head><h1>Hello World Page</h1></html>";
+	write(new_socket, response, strlen(response));
+
+	time_t now = time(NULL);
+	struct tm *t = localtime(&now);
+	char time_formatted[100];
+	strftime(time_formatted, sizeof(time_formatted), "%Y-%m-%d %H:%M:%S", t);
+
+	printf("%s \"%s %s %s\" 200\n", time_formatted, request->method, request->path, request->http_version);
 
 	free_server_request(request);
 
