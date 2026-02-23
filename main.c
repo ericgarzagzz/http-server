@@ -1,119 +1,143 @@
-#include <stdio.h>
-#include <sys/socket.h>
 #include <arpa/inet.h>
-#include <unistd.h>
-#include <string.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
 #include <time.h>
+#include <unistd.h>
 
-struct server_request {
-	char *method;
-	char *path;
-	char *http_version;
+struct server_request
+{
+  char *method;
+  char *path;
+  char *http_version;
 };
-struct server_request* alloc_server_request();
-void free_server_request(struct server_request *r);
+struct server_request *alloc_server_request ();
+void free_server_request (struct server_request *r);
 
-void parse_request(char *request_buff, struct server_request* request);
+void parse_request (char *request_buff, struct server_request *request);
 
-int main() {
-	printf("Hello world!\n");
+int
+main ()
+{
+  printf ("Hello world!\n");
 
-	int server_fd = socket(AF_INET, SOCK_STREAM, 0);
+  int server_fd = socket (AF_INET, SOCK_STREAM, 0);
 
-	// Ignore TIME_WAIT and allow to rebind immediately after exiting the server
-	int optval = 1;
-	if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &optval, sizeof(optval)) < 0) {
-		perror("setsockopt(SO_REUSEADDR) failed");
-	}
+  // Ignore TIME_WAIT and allow to rebind immediately after exiting the server
+  int optval = 1;
+  if (setsockopt (server_fd, SOL_SOCKET, SO_REUSEADDR, &optval,
+                  sizeof (optval))
+      < 0)
+    {
+      perror ("setsockopt(SO_REUSEADDR) failed");
+    }
 
-	struct sockaddr_in address;
-	address.sin_family = AF_INET;
-	address.sin_addr.s_addr = inet_addr("127.0.0.1");
-	address.sin_port = htons(8080);
-	bind(server_fd, (struct sockaddr*)&address, sizeof(address));
+  struct sockaddr_in address;
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = inet_addr ("127.0.0.1");
+  address.sin_port = htons (8080);
+  bind (server_fd, (struct sockaddr *)&address, sizeof (address));
 
-	listen(server_fd, 3);
+  listen (server_fd, 3);
 
-	printf("Server is running and listening on port 8080...\n");
+  printf ("Server is running and listening on port 8080...\n");
 
-	int addrlen = sizeof(address);
-	int new_socket = accept(server_fd, (struct sockaddr*)&address, (socklen_t*)&addrlen);
+  int addrlen = sizeof (address);
+  int new_socket
+      = accept (server_fd, (struct sockaddr *)&address, (socklen_t *)&addrlen);
 
-	if (new_socket <0) {
-		perror("Failed to accept connection");
-		return -1;
-	}
+  if (new_socket < 0)
+    {
+      perror ("Failed to accept connection");
+      return -1;
+    }
 
-	char buffer[1024] = {0};
-	read(new_socket, buffer, 1024);
+  char buffer[1024] = { 0 };
+  read (new_socket, buffer, 1024);
 
-	struct server_request *request = alloc_server_request();
-	parse_request(buffer, request);
+  struct server_request *request = alloc_server_request ();
+  parse_request (buffer, request);
 
+  char *response = "HTTP/1.1 200 OK\r\nContent-Type: "
+                   "text/html\r\n\r\n<html><head><title>Hello "
+                   "World</title></head><h1>Hello World Page</h1></html>";
+  write (new_socket, response, strlen (response));
 
-	char *response = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html><head><title>Hello World</title></head><h1>Hello World Page</h1></html>";
-	write(new_socket, response, strlen(response));
+  time_t now = time (NULL);
+  struct tm *t = localtime (&now);
+  char time_formatted[100];
+  strftime (time_formatted, sizeof (time_formatted), "%Y-%m-%d %H:%M:%S", t);
 
-	time_t now = time(NULL);
-	struct tm *t = localtime(&now);
-	char time_formatted[100];
-	strftime(time_formatted, sizeof(time_formatted), "%Y-%m-%d %H:%M:%S", t);
+  printf ("%s \"%s %s %s\" 200\n", time_formatted, request->method,
+          request->path, request->http_version);
 
-	printf("%s \"%s %s %s\" 200\n", time_formatted, request->method, request->path, request->http_version);
+  free_server_request (request);
 
-	free_server_request(request);
+  close (new_socket);
+  printf ("Connection closed.\n");
 
-	close(new_socket);
-	printf("Connection closed.\n");
+  close (server_fd);
 
-	close(server_fd);
-
-	return 0;
+  return 0;
 }
 
-struct server_request* alloc_server_request() {
-	struct server_request *r = malloc(sizeof(struct server_request));
-	memset(r, 0, sizeof(struct server_request));
-	return r;
+struct server_request *
+alloc_server_request ()
+{
+  struct server_request *r = malloc (sizeof (struct server_request));
+  memset (r, 0, sizeof (struct server_request));
+  return r;
 }
 
-void free_server_request(struct server_request *r) {
-	if (r == NULL) return;
+void
+free_server_request (struct server_request *r)
+{
+  if (r == NULL)
+    return;
 
-	free(r->method);
-	free(r->path);
-	free(r->http_version);
+  free (r->method);
+  free (r->path);
+  free (r->http_version);
 
-	free(r);
+  free (r);
 }
 
-void parse_request(char *request_buff, struct server_request* request) {
-	char *original = strdup(request_buff);
-	char *token;
+void
+parse_request (char *request_buff, struct server_request *request)
+{
+  char *original = strdup (request_buff);
+  char *token;
 
-	while ((token = strsep(&original, "\r\n")) != NULL) {
-		char *line_original = strdup(token);
-		char *line_token;
+  while ((token = strsep (&original, "\r\n")) != NULL)
+    {
+      char *line_original = strdup (token);
+      char *line_token;
 
-		// TODO: Refactor
-		int current_part = 0;
-		while ((line_token = strsep(&line_original, " ")) != NULL) {
-			if (current_part == 0) {
-				request->method = strdup(line_token);
-			} else if (current_part == 1) {
-				request->path = strdup(line_token);
-			} else if (current_part == 2) {
-				request->http_version = strdup(line_token);
-			}
+      // TODO: Refactor
+      int current_part = 0;
+      while ((line_token = strsep (&line_original, " ")) != NULL)
+        {
+          if (current_part == 0)
+            {
+              request->method = strdup (line_token);
+            }
+          else if (current_part == 1)
+            {
+              request->path = strdup (line_token);
+            }
+          else if (current_part == 2)
+            {
+              request->http_version = strdup (line_token);
+            }
 
-			++current_part;
-		}
+          ++current_part;
+        }
 
-		free(line_original);
+      free (line_original);
 
-		return; // Only read first line for now
-	}
+      return; // Only read first line for now
+    }
 
-	free(original);
+  free (original);
 }
