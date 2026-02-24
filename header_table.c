@@ -95,6 +95,11 @@ header_table_get (const struct header_table *t, const char *name)
 
   struct header_entry *entry = t->buckets[idx];
 
+  if (entry == NULL)
+    {
+      return NULL; // Key does not exists inside hash table
+    }
+
   while (strcmp (entry->name, name) != 0)
     {
       if (entry->next == NULL)
