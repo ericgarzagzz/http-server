@@ -45,25 +45,43 @@ header_table_add (struct header_table *t, const char *name, const char *value)
   uint64_t hash = fnv1a_hash_str (name);
   int idx = hash % HEADER_TABLE_SIZE;
 
-  struct header_entry *entry = malloc (sizeof (struct header_entry));
-  memset (entry, 0, sizeof (struct header_entry));
-  entry->name = strdup (name);
-  entry->value = strdup (value);
-
   if (t->buckets[idx] == NULL)
     {
+      struct header_entry *entry = malloc (sizeof (struct header_entry));
+      memset (entry, 0, sizeof (struct header_entry));
+      entry->name = strdup (name);
+      entry->value = strdup (value);
+
       t->buckets[idx] = entry;
     }
   else
     {
-      // TODO: Handle repeated keys (see RFC 7230)
       struct header_entry *current = t->buckets[idx];
-      while (current->next != NULL)
+      struct header_entry *last = NULL;
+
+      while (current != NULL)
         {
+          if (strcmp (current->name, name)
+              == 0) // Duplicate key (see RFC 7230)
+            {
+              char *combined
+                  = malloc (strlen (current->value) + 2 + strlen (value) + 1);
+              sprintf (combined, "%s, %s", current->value, value);
+              free (current->value);
+              current->value = combined;
+              return;
+            }
+
+          last = current;
           current = current->next;
         }
 
-      current->next = entry;
+      struct header_entry *entry = malloc (sizeof (struct header_entry));
+      memset (entry, 0, sizeof (struct header_entry));
+      entry->name = strdup (name);
+      entry->value = strdup (value);
+
+      last->next = entry;
     }
 }
 
