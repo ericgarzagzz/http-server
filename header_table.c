@@ -47,9 +47,8 @@ header_table_add (struct header_table *t, const char *name, const char *value)
 
   struct header_entry *entry = malloc (sizeof (struct header_entry));
   memset (entry, 0, sizeof (struct header_entry));
-  // TODO: Deal with const char * to char * conversion correctly
-  entry->name = (char *)name;
-  entry->value = (char *)value;
+  entry->name = strdup (name);
+  entry->value = strdup (value);
 
   if (t->buckets[idx] == NULL)
     {
