@@ -13,9 +13,11 @@ struct server_request
   char *path;
   char *http_version;
   struct header_table *headers;
+  char *body;
 };
 struct server_request *server_request_create ();
 void server_request_destroy (struct server_request *r);
+void server_request_print (struct server_request *r);
 
 void parse_request (char *request_buff, struct server_request *request);
 void parse_request_line (char *request_line, struct server_request *request);
@@ -64,7 +66,7 @@ main ()
   struct server_request *request = server_request_create ();
   parse_request (buffer, request);
 
-  header_table_print (request->headers);
+  server_request_print (request);
 
   char *response = "HTTP/1.1 200 OK\r\nContent-Type: "
                    "text/html\r\n\r\n<html><head><title>Hello "
@@ -107,9 +109,21 @@ server_request_destroy (struct server_request *r)
   free (r->method);
   free (r->path);
   free (r->http_version);
+  free (r->body);
   header_table_destroy (r->headers);
 
   free (r);
+}
+
+void
+server_request_print (struct server_request *r)
+{
+  printf ("%s %s %s\n", r->method, r->path, r->http_version);
+  header_table_print (r->headers);
+  if (r->body != NULL)
+    {
+      printf ("Body: %s\n", r->body);
+    }
 }
 
 void
@@ -119,12 +133,36 @@ parse_request (char *request_buff, struct server_request *request)
   char *token;
 
   bool request_line_parsed = false;
+  bool headers_parsed = false;
+  bool last_line_empty = false;
   while ((token = strsep (&original, "\r\n")) != NULL)
     {
       if (!request_line_parsed)
         {
+          if (strcmp (token, "") == 0)
+            {
+              request_line_parsed = true;
+              continue;
+            }
           parse_request_line (token, request);
-          request_line_parsed = true;
+          continue;
+        }
+      else if (!headers_parsed)
+        {
+          if (strcmp (token, "") == 0)
+            {
+              if (last_line_empty) // Two consecutive empty lines
+                {
+                  headers_parsed = true;
+                }
+
+              last_line_empty = true;
+              continue;
+            }
+
+          last_line_empty = false;
+
+          parse_request_header (token, request);
           continue;
         }
 
@@ -133,7 +171,7 @@ parse_request (char *request_buff, struct server_request *request)
           continue;
         }
 
-      parse_request_header (token, request);
+      request->body = strdup (token);
     }
 
   free (original);
