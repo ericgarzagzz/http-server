@@ -33,8 +33,6 @@ void parse_request_header (char *request_header_line,
 int
 main ()
 {
-  printf ("Hello world!\n");
-
   int server_fd = socket (AF_INET, SOCK_STREAM, 0);
 
   // Ignore TIME_WAIT and allow to rebind immediately after exiting the server
