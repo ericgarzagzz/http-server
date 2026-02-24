@@ -7,6 +7,12 @@
 #include <time.h>
 #include <unistd.h>
 
+enum response_status
+{
+  RESPONSE_STATUS_OK = 200,
+  RESPONSE_STATUS_NOT_FOUND = 404
+};
+
 struct server_request
 {
   char *method;
@@ -68,18 +74,58 @@ main ()
 
   server_request_print (request);
 
-  char *response = "HTTP/1.1 200 OK\r\nContent-Type: "
-                   "text/html\r\n\r\n<html><head><title>Hello "
-                   "World</title></head><h1>Hello World Page</h1></html>";
-  write (new_socket, response, strlen (response));
+  // Manual routing
+  enum response_status status = RESPONSE_STATUS_NOT_FOUND;
+
+  // GET /
+  if (strcmp (request->method, "GET") == 0 && strcmp (request->path, "/") == 0)
+    {
+      char *response = "HTTP/1.1 200 OK\r\nContent-Type: "
+                       "text/html\r\n\r\n<html><head><title>Hello "
+                       "World</title></head><h1>Hello World Page</h1></html>";
+      write (new_socket, response, strlen (response));
+      status = RESPONSE_STATUS_OK;
+    }
+  // POST /echo
+  else if (strcmp (request->method, "POST") == 0
+           && strcmp (request->path, "/echo") == 0)
+    {
+      const char *request_content_type
+          = header_table_get (request->headers, "Content-Type");
+      char *content_type;
+      if (request_content_type != NULL)
+        {
+          content_type = strdup (request_content_type);
+        }
+      else
+        {
+          content_type = "text/plain";
+        }
+
+      dprintf (new_socket, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\n\r\n%s",
+               content_type, request->body);
+      status = RESPONSE_STATUS_OK;
+
+      if (request_content_type != NULL)
+        {
+          free (content_type);
+        }
+    }
+  // Fallback
+  else
+    {
+      char *response = "HTTP/1.1 404 Not Found\r\n";
+      write (new_socket, response, strlen (response));
+      status = RESPONSE_STATUS_NOT_FOUND;
+    }
 
   time_t now = time (NULL);
   struct tm *t = localtime (&now);
   char time_formatted[100];
   strftime (time_formatted, sizeof (time_formatted), "%Y-%m-%d %H:%M:%S", t);
 
-  printf ("%s \"%s %s %s\" 200\n", time_formatted, request->method,
-          request->path, request->http_version);
+  printf ("%s \"%s %s %s\" %d\n", time_formatted, request->method,
+          request->path, request->http_version, status);
 
   server_request_destroy (request);
 

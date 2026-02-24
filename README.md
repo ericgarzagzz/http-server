@@ -10,7 +10,7 @@ Build enough so that a static HTML content can be served through `GET /`. No mul
 - [X] Read method, path, and HTTP version from request
 - [X] Send a hard coded response with a `200 OK` status and mock HTML
 - [X] Read and parse headers from request
-- [ ] Minimal router: `GET /` returns HTML, `POST /echo` parses the request and sends back the body as the response. Any other route should come back as `404 Not Found`
+- [X] Minimal router: `GET /` returns HTML, `POST /echo` parses the request and sends back the body as the response. Any other route should come back as `404 Not Found`
 - [ ] Keep the server running and processing requests
 
 **Phase 2: Coming soon**
