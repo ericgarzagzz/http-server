@@ -57,13 +57,13 @@ header_table_add (struct header_table *t, const char *name, const char *value)
   else
     {
       // TODO: Handle repeated keys (see RFC 7230)
-      struct header_entry *next_entry = t->buckets[idx]->next;
-      while (next_entry != NULL)
+      struct header_entry *current = t->buckets[idx];
+      while (current->next != NULL)
         {
-          next_entry = next_entry->next;
+          current = current->next;
         }
 
-      next_entry = entry;
+      current->next = entry;
     }
 }
 
