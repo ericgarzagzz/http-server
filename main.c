@@ -222,6 +222,7 @@ parse_request (char *request_buff, struct server_request *request)
           continue;
         }
 
+      // TODO: Body should not be assigned, but appended
       request->body = strdup (token);
     }
 
