@@ -1,0 +1,31 @@
+SHELL = /bin/sh
+CC = gcc
+CFLAGS = -Wall -pedantic -Werror -Wextra -g -fsanitize=address -static-libasan
+LDFLAGS =
+
+BUILDDIR = build
+
+SRCS = main.c header_table.c
+OBJS = $(patsubst %.c,$(BUILDDIR)/%.o,$(filter-out main.c,$(SRCS)))
+MAIN_OBJ = $(BUILDDIR)/main.o
+
+TARGET = $(BUILDDIR)/http-server
+
+# Pattern rule: build .o files in build/ from .c files in current directory
+$(BUILDDIR)/%.o: %.c
+	@mkdir -p $(BUILDDIR)
+	$(CC) -c $(CFLAGS) $< -o $@
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS) $(MAIN_OBJ)
+	@echo Compiling HTTP Server
+	@mkdir -p $(BUILDDIR)
+	rm -f $@
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(MAIN_OBJ) $(CFLAGS)
+
+clean:
+	rm -f $(OBJS) $(MAIN_OBJ) $(TARGET)
+	rm -rf $(BUILDDIR)
+
+.PHONY: all clean

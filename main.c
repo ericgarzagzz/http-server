@@ -270,7 +270,7 @@ parse_request_header (char *request_header_line,
   original = strdup (request_header_line);
   rest = original;
 
-  while (token = strtok_r (rest, ":", &rest))
+  while ((token = strtok_r (rest, ":", &rest)))
     {
       header_name = strdup (token);
       char *value = rest;
