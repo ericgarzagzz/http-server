@@ -15,23 +15,21 @@
  * chaining with linked lists is a better approach. (see
  * https://thesai.org/Downloads/Volume12No9/Paper_84-Collision_Resolution_Techniques_in_Hash_Table.pdf)
  */
-struct header_entry
-{
-  char *name;
-  char *value;
-  struct header_entry *next;
+struct header_entry {
+  char* name;
+  char* value;
+  struct header_entry* next;
 };
 
-struct header_table
-{
-  struct header_entry *buckets[HEADER_TABLE_SIZE];
+struct header_table {
+  struct header_entry* buckets[HEADER_TABLE_SIZE];
 };
 
-struct header_table *header_table_create ();
-void header_table_destroy (struct header_table *t);
-void header_table_add (struct header_table *t, const char *name,
-                       const char *value);
-const char *header_table_get (const struct header_table *t, const char *name);
-void header_table_print (const struct header_table *t);
+struct header_table* header_table_create();
+void header_table_destroy(struct header_table* t);
+void header_table_add(struct header_table* t, const char* name,
+                      const char* value);
+const char* header_table_get(const struct header_table* t, const char* name);
+void header_table_print(const struct header_table* t);
 
 #endif /* HEADER_TABLE_H */
