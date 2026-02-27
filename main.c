@@ -1,4 +1,5 @@
 #include <arpa/inet.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +8,8 @@
 #include <unistd.h>
 
 #include "header_table.h"
+
+#define BUFFER_SIZE 1024
 
 enum response_status {
   RESPONSE_STATUS_OK = 200,
@@ -24,9 +27,12 @@ struct server_request* server_request_create();
 void server_request_destroy(struct server_request* r);
 void server_request_print(struct server_request* r);
 
-void parse_request(char* request_buff, struct server_request* request);
-void parse_request_line(char* request_line, struct server_request* request);
+bool parse_request(const char* request_buff, size_t request_buff_size,
+                   struct server_request* request);
+void parse_request_line(const char* request_line, size_t request_line_size,
+                        struct server_request* request);
 void parse_request_header(char* request_header_line,
+                          size_t request_header_line_size,
                           struct server_request* request);
 
 int main() {
@@ -59,11 +65,11 @@ int main() {
       return -1;
     }
 
-    char buffer[1024] = {0};
-    read(new_socket, buffer, 1024);
+    char buffer[BUFFER_SIZE] = {0};
+    read(new_socket, buffer, BUFFER_SIZE);
 
     struct server_request* request = server_request_create();
-    parse_request(buffer, request);
+    parse_request(buffer, BUFFER_SIZE, request);
 
     server_request_print(request);
 
@@ -154,51 +160,69 @@ void server_request_print(struct server_request* r) {
   }
 }
 
-void parse_request(char* request_buff, struct server_request* request) {
-  char* original = strdup(request_buff);
-  char* token;
+bool parse_request(const char* request_buff, size_t request_buff_size,
+                   struct server_request* request) {
+  char* request_line_end = strstr(request_buff, "\r\n");
+  if (request_line_end == NULL) {
+    return false;
+  }
+  size_t request_line_size = request_line_end - request_buff;
 
-  bool request_line_parsed = false;
-  bool headers_parsed = false;
-  bool last_line_empty = false;
-  while ((token = strsep(&original, "\r\n")) != NULL) {
-    if (!request_line_parsed) {
-      if (strcmp(token, "") == 0) {
-        request_line_parsed = true;
-        continue;
-      }
-      parse_request_line(token, request);
-      continue;
-    } else if (!headers_parsed) {
-      if (strcmp(token, "") == 0) {
-        if (last_line_empty)  // Two consecutive empty lines
-        {
-          headers_parsed = true;
-        }
+  parse_request_line(request_buff, request_line_size, request);
 
-        last_line_empty = true;
-        continue;
-      }
+  char* start_headers = request_line_end + 2;  // Trailing \r\n
+  char* end_headers = strstr(start_headers, "\r\n\r\n");
 
-      last_line_empty = false;
-
-      parse_request_header(token, request);
-      continue;
-    }
-
-    if (strcmp(token, "") == 0) {
-      continue;
-    }
-
-    // TODO: Body should not be assigned, but appended
-    request->body = strdup(token);
+  if (end_headers == NULL) {
+    return false;
   }
 
-  free(original);
+  size_t headers_size = end_headers - start_headers;
+
+  if (headers_size > 4) {  // \r\n\r\n
+    char* current_header_start = start_headers;
+    char* current_header_end = strstr(current_header_start, "\r\n");
+    size_t current_header_size = current_header_end - current_header_start;
+
+    while (current_header_end <= end_headers) {
+      parse_request_header(current_header_start, current_header_size, request);
+
+      current_header_start = current_header_end + 2;  // Trailing \r\n
+      current_header_end = strstr(current_header_start, "\r\n");
+      current_header_size = current_header_end - current_header_start;
+    }
+  }
+
+  char* start_body = end_headers + 4;  // Trailing \r\n\r\n
+
+  // NOTE: This is only compatible with HTTP/1.0
+  // https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Length
+  const char* content_length =
+      header_table_get(request->headers, "Content-Length");
+  if (content_length == NULL) {
+    return true;
+  }
+
+  long body_length = atol(content_length);
+
+  size_t max_body_length = request_buff_size - (start_body - request_buff);
+  if ((size_t)body_length > max_body_length) {
+    body_length = max_body_length;  // Just read as much info as the buffer has
+  }
+
+  if (body_length <= 0) {
+    return true;
+  }
+
+  char* body = strndup(start_body, body_length);
+  request->body = body;
+
+  return true;
 }
 
-void parse_request_line(char* request_line, struct server_request* request) {
-  char* line_original = strdup(request_line);
+void parse_request_line(const char* request_line, size_t request_line_size,
+                        struct server_request* request) {
+  char* line_original = strndup(request_line, request_line_size);
   char* line_token;
 
   // TODO: Refactor
@@ -218,6 +242,7 @@ void parse_request_line(char* request_line, struct server_request* request) {
 }
 
 void parse_request_header(char* request_header_line,
+                          size_t request_header_line_size,
                           struct server_request* request) {
   char* header_name;
   char* header_value;
@@ -225,7 +250,7 @@ void parse_request_header(char* request_header_line,
   char* original;
   char *token, *rest;
 
-  original = strdup(request_header_line);
+  original = strndup(request_header_line, request_header_line_size);
   rest = original;
 
   while ((token = strtok_r(rest, ":", &rest))) {

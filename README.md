@@ -17,9 +17,9 @@ Build enough so that a static HTML content can be served through `GET /`. No mul
 
 Improve correctness without turning this into a production server.
 
-- [ ] Detect end of headers using `\r\n\r\n` instead of naive splitting
-- [ ] Parse request only after full headers are received
-- [ ] Read body strictly based on `Content-Length`
+- [X] Detect end of headers using `\r\n\r\n` instead of naive splitting
+- [X] Parse request only after full headers are received
+- [X] Read body strictly based on `Content-Length`
 - [ ] Support request bodies larger than the initial buffer (multiple `read()` calls)
 - [ ] Add `Content-Length` header to all responses
 - [ ] Return `400 Bad Request` for malformed request lines
