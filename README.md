@@ -13,4 +13,20 @@ Build enough so that a static HTML content can be served through `GET /`. No mul
 - [X] Minimal router: `GET /` returns HTML, `POST /echo` parses the request and sends back the body as the response. Any other route should come back as `404 Not Found`
 - [X] Keep the server running and processing requests
 
-**Phase 2: Coming soon**
+**Phase 2: Make it technically correct**
+
+Improve correctness without turning this into a production server.
+
+- [ ] Detect end of headers using `\r\n\r\n` instead of naive splitting
+- [ ] Parse request only after full headers are received
+- [ ] Read body strictly based on `Content-Length`
+- [ ] Support request bodies larger than the initial buffer (multiple `read()` calls)
+- [ ] Add `Content-Length` header to all responses
+- [ ] Return `400 Bad Request` for malformed request lines
+- [ ] Return `405 Method Not Allowed` for unsupported methods
+- [ ] Stop unnecessary `strdup` calls and parse request in-place when possible
+- [ ] Run with sanitizers (ASan/LSan) and fix memory issues 
+
+**Phase 3: Coming soon**
+
+---
