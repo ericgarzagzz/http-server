@@ -24,8 +24,8 @@ Improve correctness without turning this into a production server.
 - [ ] Add `Content-Length` header to all responses
 - [ ] Return `400 Bad Request` for malformed request lines
 - [ ] Return `405 Method Not Allowed` for unsupported methods
+- [ ] Run with sanitizers (ASan/LSan) and fix memory issues
 - [ ] Stop unnecessary `strdup` calls and parse request in-place when possible
-- [ ] Run with sanitizers (ASan/LSan) and fix memory issues 
 
 **Phase 3: Coming soon**
 
