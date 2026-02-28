@@ -132,8 +132,10 @@ int main() {
         content_type = "text/plain";
       }
 
-      dprintf(new_socket, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\n\r\n%s",
-              content_type, request->body);
+      dprintf(new_socket,
+              "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: "
+              "%ld\r\n\r\n%s",
+              content_type, strlen(request->body), request->body);
       status = RESPONSE_STATUS_OK;
 
       if (request_content_type != NULL) {
