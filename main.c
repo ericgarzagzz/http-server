@@ -65,13 +65,47 @@ int main() {
       return -1;
     }
 
+    size_t current_request_size = 0;
+    int package_number = 0;
+    char* full_request_buffer = NULL;
+
     char buffer[BUFFER_SIZE] = {0};
-    read(new_socket, buffer, BUFFER_SIZE);
+    size_t bytes_read;
+    while ((bytes_read = read(new_socket, buffer, BUFFER_SIZE)) > 0) {
+      package_number++;
+      if (full_request_buffer == NULL) {
+        full_request_buffer = malloc(BUFFER_SIZE);
+      } else if ((current_request_size + bytes_read) > BUFFER_SIZE) {
+        full_request_buffer =
+            realloc(full_request_buffer, BUFFER_SIZE * package_number);
+      }
+
+      memcpy(full_request_buffer + current_request_size, buffer, bytes_read);
+      current_request_size += bytes_read;
+
+      if (bytes_read < BUFFER_SIZE) {
+        full_request_buffer[current_request_size] = '\0';
+        current_request_size += 1;
+        break;
+      }
+
+      memset(buffer, 0, BUFFER_SIZE);
+    }
+
+    printf("Finished reading %lu bytes of data from request\n",
+           current_request_size);
 
     struct server_request* request = server_request_create();
-    parse_request(buffer, BUFFER_SIZE, request);
+    parse_request(full_request_buffer, current_request_size, request);
 
     server_request_print(request);
+
+    // TODO: Handle this as 400 Bad Request instead
+    if (request->method == NULL) {
+      close(new_socket);
+      server_request_destroy(request);
+      continue;
+    }
 
     // Manual routing
     enum response_status status = RESPONSE_STATUS_NOT_FOUND;
