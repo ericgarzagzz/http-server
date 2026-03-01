@@ -201,7 +201,8 @@ void server_request_print(struct server_request* r) {
 
 bool parse_request(const char* request_buff, size_t request_buff_size,
                    struct server_request* request) {
-  char* request_line_end = strstr(request_buff, "\r\n");
+  char* request_line_end =
+      (char*)memmem(request_buff, request_buff_size, "\r\n", 2);
   if (request_line_end == NULL) {
     return false;
   }
@@ -210,7 +211,9 @@ bool parse_request(const char* request_buff, size_t request_buff_size,
   parse_request_line(request_buff, request_line_size, request);
 
   char* start_headers = request_line_end + 2;  // Trailing \r\n
-  char* end_headers = strstr(start_headers, "\r\n\r\n");
+  char* end_headers =
+      memmem(start_headers, request_buff_size - (start_headers - request_buff),
+             "\r\n\r\n", 4);
 
   if (end_headers == NULL) {
     return false;
@@ -220,14 +223,18 @@ bool parse_request(const char* request_buff, size_t request_buff_size,
 
   if (headers_size > 4) {  // \r\n\r\n
     char* current_header_start = start_headers;
-    char* current_header_end = strstr(current_header_start, "\r\n");
+    char* current_header_end = memmem(
+        current_header_start,
+        request_buff_size - (current_header_start - request_buff), "\r\n", 2);
     size_t current_header_size = current_header_end - current_header_start;
 
     while (current_header_end <= end_headers) {
       parse_request_header(current_header_start, current_header_size, request);
 
       current_header_start = current_header_end + 2;  // Trailing \r\n
-      current_header_end = strstr(current_header_start, "\r\n");
+      current_header_end = memmem(
+          current_header_start,
+          request_buff_size - (current_header_start - request_buff), "\r\n", 2);
       current_header_size = current_header_end - current_header_start;
     }
   }
