@@ -54,7 +54,7 @@ bool parse_request(const char* request_buff, size_t request_buff_size,
                    struct server_request* request);
 void parse_request_line(const char* request_line, size_t request_line_size,
                         struct server_request* request);
-void parse_request_header(char* request_header_line,
+bool parse_request_header(char* request_header_line,
                           size_t request_header_line_size,
                           struct server_request* request);
 
@@ -305,33 +305,34 @@ void parse_request_line(const char* request_line, size_t request_line_size,
   request->http_version[version_size] = '\0';
 }
 
-void parse_request_header(char* request_header_line,
+bool parse_request_header(char* request_header_line,
                           size_t request_header_line_size,
                           struct server_request* request) {
-  char* header_name = NULL;
-  char* header_value = NULL;
+  if (request_header_line == NULL) return false;
 
-  char* original;
-  char *token, *rest;
+  // TODO: Remove leading and trailing spaces on name and value
+  char* name = request_header_line;
+  char* name_end = memchr(name, ':', request_header_line_size);
+  if (name_end == NULL) return false;
+  size_t name_size = name_end - name;
+  if (name_size == 0) return false;
 
-  original = strndup(request_header_line, request_header_line_size);
-  rest = original;
+  char* value = name_end + 2;  // Trailing : and space
+  size_t value_size = request_header_line_size - name_size - 2;
 
-  while ((token = strtok_r(rest, ":", &rest))) {
-    header_name = strdup(token);
-    char* value = rest;
-    if (value[0] == ' ') {
-      value = &value[1];
-    }
-    header_value = strdup(value);
-    break;
-  }
+  char header_name[name_size + 1];
+  char header_value[value_size + 1];
 
-  free(original);
+  memcpy(header_name, name, name_size);
+  memcpy(header_value, value, value_size);
 
-  if (header_name != NULL && header_value != NULL) {
-    header_table_add(request->headers, header_name, header_value);
-  }
+  header_name[name_size] = '\0';
+  header_value[value_size] = '\0';
+
+  // TODO: Is it wise to let hash table strdup name and value?
+  header_table_add(request->headers, header_name, header_value);
+
+  return true;
 }
 
 void homeHandler(const struct server_request* req __attribute__((unused)),
