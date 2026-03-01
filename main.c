@@ -13,7 +13,8 @@
 
 enum response_status {
   RESPONSE_STATUS_OK = 200,
-  RESPONSE_STATUS_NOT_FOUND = 404
+  RESPONSE_STATUS_NOT_FOUND = 404,
+  RESPONSE_STATUS_BAD_REQUEST = 400,
 };
 
 struct server_request {
@@ -25,6 +26,7 @@ struct server_request {
 };
 struct server_request* server_request_create();
 void server_request_destroy(struct server_request* r);
+bool server_request_isvalid(struct server_request* r);
 void server_request_print(struct server_request* r);
 
 bool parse_request(const char* request_buff, size_t request_buff_size,
@@ -100,53 +102,52 @@ int main() {
 
     server_request_print(request);
 
-    // TODO: Handle this as 400 Bad Request instead
-    if (request->method == NULL) {
-      close(new_socket);
-      server_request_destroy(request);
-      continue;
-    }
-
     // Manual routing
     enum response_status status = RESPONSE_STATUS_NOT_FOUND;
 
-    // GET /
-    if (strcmp(request->method, "GET") == 0 &&
-        strcmp(request->path, "/") == 0) {
-      char* response =
-          "HTTP/1.1 200 OK\r\nContent-Type: "
-          "text/html\r\n\r\n<html><head><title>Hello "
-          "World</title></head><h1>Hello World Page</h1></html>";
+    if (!server_request_isvalid(request)) {
+      char* response = "HTTP/1.1 400 Bad Request\r\n";
       write(new_socket, response, strlen(response));
-      status = RESPONSE_STATUS_OK;
-    }
-    // POST /echo
-    else if (strcmp(request->method, "POST") == 0 &&
-             strcmp(request->path, "/echo") == 0) {
-      const char* request_content_type =
-          header_table_get(request->headers, "Content-Type");
-      char* content_type;
-      if (request_content_type != NULL) {
-        content_type = strdup(request_content_type);
-      } else {
-        content_type = "text/plain";
+      status = RESPONSE_STATUS_BAD_REQUEST;
+    } else {
+      // GET /
+      if (strcmp(request->method, "GET") == 0 &&
+          strcmp(request->path, "/") == 0) {
+        char* response =
+            "HTTP/1.1 200 OK\r\nContent-Type: "
+            "text/html\r\n\r\n<html><head><title>Hello "
+            "World</title></head><h1>Hello World Page</h1></html>";
+        write(new_socket, response, strlen(response));
+        status = RESPONSE_STATUS_OK;
       }
+      // POST /echo
+      else if (strcmp(request->method, "POST") == 0 &&
+               strcmp(request->path, "/echo") == 0) {
+        const char* request_content_type =
+            header_table_get(request->headers, "Content-Type");
+        char* content_type;
+        if (request_content_type != NULL) {
+          content_type = strdup(request_content_type);
+        } else {
+          content_type = "text/plain";
+        }
 
-      dprintf(new_socket,
-              "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: "
-              "%ld\r\n\r\n%s",
-              content_type, strlen(request->body), request->body);
-      status = RESPONSE_STATUS_OK;
+        dprintf(new_socket,
+                "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: "
+                "%ld\r\n\r\n%s",
+                content_type, strlen(request->body), request->body);
+        status = RESPONSE_STATUS_OK;
 
-      if (request_content_type != NULL) {
-        free(content_type);
+        if (request_content_type != NULL) {
+          free(content_type);
+        }
       }
-    }
-    // Fallback
-    else {
-      char* response = "HTTP/1.1 404 Not Found\r\n";
-      write(new_socket, response, strlen(response));
-      status = RESPONSE_STATUS_NOT_FOUND;
+      // Fallback
+      else {
+        char* response = "HTTP/1.1 404 Not Found\r\n";
+        write(new_socket, response, strlen(response));
+        status = RESPONSE_STATUS_NOT_FOUND;
+      }
     }
 
     time_t now = time(NULL);
@@ -186,6 +187,10 @@ void server_request_destroy(struct server_request* r) {
   header_table_destroy(r->headers);
 
   free(r);
+}
+
+bool server_request_isvalid(struct server_request* r) {
+  return r->method != NULL && r->path != NULL && r->http_version != NULL;
 }
 
 void server_request_print(struct server_request* r) {

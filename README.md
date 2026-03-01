@@ -22,7 +22,7 @@ Improve correctness without turning this into a production server.
 - [X] Read body strictly based on `Content-Length`
 - [X] Support request bodies larger than the initial buffer (multiple `read()` calls)
 - [X] Add `Content-Length` header to all responses
-- [ ] Return `400 Bad Request` for malformed request lines
+- [X] Return `400 Bad Request` for malformed request lines
 - [ ] Return `405 Method Not Allowed` for unsupported methods
 - [ ] Run with sanitizers (ASan/LSan) and fix memory issues
 - [ ] Stop unnecessary `strdup` calls and parse request in-place when possible
