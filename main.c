@@ -157,6 +157,7 @@ int main() {
            request->path, request->http_version, res.status);
 
     server_request_destroy(request);
+    free(full_request_buffer);
 
     close(new_socket);
   }
@@ -282,8 +283,8 @@ void parse_request_line(const char* request_line, size_t request_line_size,
 void parse_request_header(char* request_header_line,
                           size_t request_header_line_size,
                           struct server_request* request) {
-  char* header_name;
-  char* header_value;
+  char* header_name = NULL;
+  char* header_value = NULL;
 
   char* original;
   char *token, *rest;
@@ -301,7 +302,11 @@ void parse_request_header(char* request_header_line,
     break;
   }
 
-  header_table_add(request->headers, header_name, header_value);
+  free(original);
+
+  if (header_name != NULL && header_value != NULL) {
+    header_table_add(request->headers, header_name, header_value);
+  }
 }
 
 void homeHandler(const struct server_request* req __attribute__((unused)),
@@ -325,13 +330,18 @@ void echoHandler(const struct server_request* req __attribute__((unused)),
     content_type = "text/plain";
   }
 
-  dprintf(res->fd,
-          "HTTP/1.1 200 OK\r\n"
-          "Content-Type: %s\r\n"
-          "Content-Length: %ld\r\n"
-          "\r\n"
-          "%s",
-          content_type, strlen(req->body), req->body);
+  if (req->body == NULL) {
+    dprintf(res->fd, "HTTP/1.1 200 OK\r\n");
+  } else {
+    dprintf(res->fd,
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: %s\r\n"
+            "Content-Length: %ld\r\n"
+            "\r\n"
+            "%s",
+            content_type, strlen(req->body), req->body);
+  }
+
   res->status = RESPONSE_STATUS_OK;
 
   if (request_content_type != NULL) {
