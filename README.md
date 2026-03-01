@@ -27,6 +27,15 @@ Improve correctness without turning this into a production server.
 - [X] Run with sanitizers (ASan/LSan) and fix memory issues
 - [X] Stop unnecessary `strdup` calls and parse request in-place when possible
 
-**Phase 3: Coming soon**
+**Phase 3: Serve real static files**
+
+Serve files inside a `www/` directory.
+
+- [ ] Serve files from a `www/` directory (e.g. `GET /index.html` -> `./www/index.html`)
+- [ ] Default route: `GET /` serves `./www/index.html`
+- [ ] Return `404 Not Found` when file does not exist
+- [ ] Add minimal `Content-Type` support by extension (`.html`, `.css`, `.js`, `.png`, `.jpg`, `.ico`, fallback `application/octet-stream`)
+- [ ] Prevent path traversal
+- [ ] Stream file contents to the socket (do not load entire file into memory)
 
 ---
