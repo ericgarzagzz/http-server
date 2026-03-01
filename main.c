@@ -116,13 +116,8 @@ int main() {
       memset(buffer, 0, BUFFER_SIZE);
     }
 
-    printf("Finished reading %lu bytes of data from request\n",
-           current_request_size);
-
     struct server_request* request = server_request_create();
     parse_request(full_request_buffer, current_request_size, request);
-
-    server_request_print(request);
 
     struct server_response res = {new_socket, RESPONSE_STATUS_NOT_FOUND};
 
@@ -164,7 +159,6 @@ int main() {
     server_request_destroy(request);
 
     close(new_socket);
-    printf("Connection closed.\n");
   }
 
   close(server_fd);  // TODO: This is never reached, find a better way to
