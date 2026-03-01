@@ -266,35 +266,38 @@ void parse_request_line(const char* request_line, size_t request_line_size,
   }
 
   const char* method = request_line;
-  char* method_end = strstr(method, " ");
+  const char* method_end = memchr(method, ' ', request_line_size);
   if (method_end == NULL) {
     return;
   }
   size_t method_size = method_end - method;
+  if (method_size == 0) return;
 
   request->method = malloc(method_size + 1);
+  if (request->method == NULL) return;
   memcpy(request->method, method, method_size);
   request->method[method_size] = '\0';
 
   const char* path = method_end + 1;
-  char* path_end = strstr(path, " ");
+  const char* path_end =
+      memchr(path, ' ', request_line_size - (path - request_line));
   if (path_end == NULL) {
     return;
   }
   size_t path_size = path_end - path;
+  if (path_size == 0) return;
 
   request->path = malloc(path_size + 1);
+  if (request->path == NULL) return;
   memcpy(request->path, path, path_size);
   request->path[path_size] = '\0';
 
   const char* version = path_end + 1;
-  char* version_end = strstr(version, "\r\n");
-  if (version_end == NULL) {
-    return;
-  }
-  size_t version_size = version_end - version;
+  size_t version_size = request_line_size - (version - request_line);
+  if (version_size == 0) return;
 
   request->http_version = malloc(version_size + 1);
+  if (request->http_version == NULL) return;
   memcpy(request->http_version, version, version_size);
   request->http_version[version_size] = '\0';
 }
