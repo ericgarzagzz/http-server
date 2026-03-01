@@ -261,23 +261,42 @@ bool parse_request(const char* request_buff, size_t request_buff_size,
 
 void parse_request_line(const char* request_line, size_t request_line_size,
                         struct server_request* request) {
-  char* line_original = strndup(request_line, request_line_size);
-  char* line_token;
-
-  // TODO: Refactor
-  int current_part = 0;
-  while ((line_token = strsep(&line_original, " ")) != NULL) {
-    if (current_part == 0) {
-      request->method = strdup(line_token);
-    } else if (current_part == 1) {
-      request->path = strdup(line_token);
-    } else if (current_part == 2) {
-      request->http_version = strdup(line_token);
-    }
-
-    ++current_part;
+  if (request_line_size <= 0) {
+    return;
   }
-  free(line_original);
+
+  const char* method = request_line;
+  char* method_end = strstr(method, " ");
+  if (method_end == NULL) {
+    return;
+  }
+  size_t method_size = method_end - method;
+
+  request->method = malloc(method_size + 1);
+  memcpy(request->method, method, method_size);
+  request->method[method_size] = '\0';
+
+  const char* path = method_end + 1;
+  char* path_end = strstr(path, " ");
+  if (path_end == NULL) {
+    return;
+  }
+  size_t path_size = path_end - path;
+
+  request->path = malloc(path_size + 1);
+  memcpy(request->path, path, path_size);
+  request->path[path_size] = '\0';
+
+  const char* version = path_end + 1;
+  char* version_end = strstr(version, "\r\n");
+  if (version_end == NULL) {
+    return;
+  }
+  size_t version_size = version_end - version;
+
+  request->http_version = malloc(version_size + 1);
+  memcpy(request->http_version, version, version_size);
+  request->http_version[version_size] = '\0';
 }
 
 void parse_request_header(char* request_header_line,
