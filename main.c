@@ -15,6 +15,7 @@ enum response_status {
   RESPONSE_STATUS_OK = 200,
   RESPONSE_STATUS_NOT_FOUND = 404,
   RESPONSE_STATUS_BAD_REQUEST = 400,
+  RESPONSE_STATUS_METHOD_NOT_ALLOWED = 405,
 };
 
 struct server_request {
@@ -28,6 +29,27 @@ struct server_request* server_request_create();
 void server_request_destroy(struct server_request* r);
 bool server_request_isvalid(struct server_request* r);
 void server_request_print(struct server_request* r);
+
+struct server_response {
+  int fd;
+  enum response_status status;
+};
+
+typedef void (*handler_fn)(const struct server_request*,
+                           struct server_response*);
+
+void invalidRequestHandler(const struct server_request* req
+                           __attribute__((unused)),
+                           struct server_response* res);
+void homeHandler(const struct server_request* req __attribute__((unused)),
+                 struct server_response* res);
+void echoHandler(const struct server_request* req __attribute__((unused)),
+                 struct server_response* res);
+void notFoundHandler(const struct server_request* req __attribute__((unused)),
+                     struct server_response* res);
+void methodNotAllowedHandler(const struct server_request* req
+                             __attribute__((unused)),
+                             struct server_response* res);
 
 bool parse_request(const char* request_buff, size_t request_buff_size,
                    struct server_request* request);
@@ -102,52 +124,33 @@ int main() {
 
     server_request_print(request);
 
-    // Manual routing
-    enum response_status status = RESPONSE_STATUS_NOT_FOUND;
+    struct server_response res = {new_socket, RESPONSE_STATUS_NOT_FOUND};
 
+    // Manual routing
     if (!server_request_isvalid(request)) {
       char* response = "HTTP/1.1 400 Bad Request\r\n";
       write(new_socket, response, strlen(response));
-      status = RESPONSE_STATUS_BAD_REQUEST;
+      res.status = RESPONSE_STATUS_BAD_REQUEST;
     } else {
-      // GET /
-      if (strcmp(request->method, "GET") == 0 &&
-          strcmp(request->path, "/") == 0) {
-        char* response =
-            "HTTP/1.1 200 OK\r\nContent-Type: "
-            "text/html\r\n\r\n<html><head><title>Hello "
-            "World</title></head><h1>Hello World Page</h1></html>";
-        write(new_socket, response, strlen(response));
-        status = RESPONSE_STATUS_OK;
-      }
-      // POST /echo
-      else if (strcmp(request->method, "POST") == 0 &&
-               strcmp(request->path, "/echo") == 0) {
-        const char* request_content_type =
-            header_table_get(request->headers, "Content-Type");
-        char* content_type;
-        if (request_content_type != NULL) {
-          content_type = strdup(request_content_type);
+      handler_fn handler;
+
+      if (strcmp(request->path, "/") == 0) {
+        if (strcmp(request->method, "GET") == 0) {
+          handler = homeHandler;
         } else {
-          content_type = "text/plain";
+          handler = methodNotAllowedHandler;
         }
-
-        dprintf(new_socket,
-                "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: "
-                "%ld\r\n\r\n%s",
-                content_type, strlen(request->body), request->body);
-        status = RESPONSE_STATUS_OK;
-
-        if (request_content_type != NULL) {
-          free(content_type);
+      } else if (strcmp(request->path, "/echo") == 0) {
+        if (strcmp(request->method, "POST") == 0) {
+          handler = echoHandler;
+        } else {
+          handler = methodNotAllowedHandler;
         }
+      } else {
+        handler = notFoundHandler;
       }
-      // Fallback
-      else {
-        char* response = "HTTP/1.1 404 Not Found\r\n";
-        write(new_socket, response, strlen(response));
-        status = RESPONSE_STATUS_NOT_FOUND;
-      }
+
+      handler(request, &res);
     }
 
     time_t now = time(NULL);
@@ -156,7 +159,7 @@ int main() {
     strftime(time_formatted, sizeof(time_formatted), "%Y-%m-%d %H:%M:%S", t);
 
     printf("%s \"%s %s %s\" %d\n", time_formatted, request->method,
-           request->path, request->http_version, status);
+           request->path, request->http_version, res.status);
 
     server_request_destroy(request);
 
@@ -305,4 +308,55 @@ void parse_request_header(char* request_header_line,
   }
 
   header_table_add(request->headers, header_name, header_value);
+}
+
+void homeHandler(const struct server_request* req __attribute__((unused)),
+                 struct server_response* res) {
+  char* response =
+      "HTTP/1.1 200 OK\r\nContent-Type: "
+      "text/html\r\n\r\n<html><head><title>Hello "
+      "World</title></head><h1>Hello World Page</h1></html>";
+  write(res->fd, response, strlen(response));
+  res->status = RESPONSE_STATUS_OK;
+}
+
+void echoHandler(const struct server_request* req __attribute__((unused)),
+                 struct server_response* res) {
+  const char* request_content_type =
+      header_table_get(req->headers, "Content-Type");
+  char* content_type;
+  if (request_content_type != NULL) {
+    content_type = strdup(request_content_type);
+  } else {
+    content_type = "text/plain";
+  }
+
+  dprintf(res->fd,
+          "HTTP/1.1 200 OK\r\n"
+          "Content-Type: %s\r\n"
+          "Content-Length: %ld\r\n"
+          "\r\n"
+          "%s",
+          content_type, strlen(req->body), req->body);
+  res->status = RESPONSE_STATUS_OK;
+
+  if (request_content_type != NULL) {
+    free(content_type);
+  }
+}
+
+void notFoundHandler(const struct server_request* req __attribute__((unused)),
+                     struct server_response* res) {
+  char* response = "HTTP/1.1 404 Not Found\r\n";
+  write(res->fd, response, strlen(response));
+  res->status = RESPONSE_STATUS_NOT_FOUND;
+}
+
+void methodNotAllowedHandler(const struct server_request* req
+                             __attribute__((unused)),
+                             struct server_response* res) {
+  // TODO: Send Allow header with allowed methods for the resource
+  char* response = "HTTP/1.1 405 Method Not Allowed\r\n";
+  write(res->fd, response, strlen(response));
+  res->status = RESPONSE_STATUS_METHOD_NOT_ALLOWED;
 }
