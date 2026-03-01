@@ -27,7 +27,6 @@ struct server_request {
 };
 struct server_request* server_request_create();
 void server_request_destroy(struct server_request* r);
-bool server_request_isvalid(struct server_request* r);
 void server_request_print(struct server_request* r);
 
 struct server_response {
@@ -117,12 +116,13 @@ int main() {
     }
 
     struct server_request* request = server_request_create();
-    parse_request(full_request_buffer, current_request_size, request);
+    bool valid_request =
+        parse_request(full_request_buffer, current_request_size, request);
 
     struct server_response res = {new_socket, RESPONSE_STATUS_NOT_FOUND};
 
     // Manual routing
-    if (!server_request_isvalid(request)) {
+    if (!valid_request) {
       char* response = "HTTP/1.1 400 Bad Request\r\n";
       write(new_socket, response, strlen(response));
       res.status = RESPONSE_STATUS_BAD_REQUEST;
@@ -185,10 +185,6 @@ void server_request_destroy(struct server_request* r) {
   header_table_destroy(r->headers);
 
   free(r);
-}
-
-bool server_request_isvalid(struct server_request* r) {
-  return r->method != NULL && r->path != NULL && r->http_version != NULL;
 }
 
 void server_request_print(struct server_request* r) {
