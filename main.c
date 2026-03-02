@@ -11,6 +11,8 @@
 
 #define BUFFER_SIZE 1024
 
+#define WWW_DIR www
+
 enum response_status {
   RESPONSE_STATUS_OK = 200,
   RESPONSE_STATUS_NOT_FOUND = 404,
@@ -37,17 +39,13 @@ struct server_response {
 typedef void (*handler_fn)(const struct server_request*,
                            struct server_response*);
 
-void invalidRequestHandler(const struct server_request* req
-                           __attribute__((unused)),
+void invalidRequestHandler(const struct server_request* req,
                            struct server_response* res);
-void homeHandler(const struct server_request* req __attribute__((unused)),
-                 struct server_response* res);
-void echoHandler(const struct server_request* req __attribute__((unused)),
-                 struct server_response* res);
-void notFoundHandler(const struct server_request* req __attribute__((unused)),
+void homeHandler(const struct server_request* req, struct server_response* res);
+void echoHandler(const struct server_request* req, struct server_response* res);
+void notFoundHandler(const struct server_request* req,
                      struct server_response* res);
-void methodNotAllowedHandler(const struct server_request* req
-                             __attribute__((unused)),
+void methodNotAllowedHandler(const struct server_request* req,
                              struct server_response* res);
 
 bool parse_request(const char* request_buff, size_t request_buff_size,
@@ -335,7 +333,7 @@ bool parse_request_header(char* request_header_line,
   return true;
 }
 
-void homeHandler(const struct server_request* req __attribute__((unused)),
+void homeHandler(const struct server_request* req,
                  struct server_response* res) {
   char* response =
       "HTTP/1.1 200 OK\r\nContent-Type: "
@@ -345,7 +343,7 @@ void homeHandler(const struct server_request* req __attribute__((unused)),
   res->status = RESPONSE_STATUS_OK;
 }
 
-void echoHandler(const struct server_request* req __attribute__((unused)),
+void echoHandler(const struct server_request* req,
                  struct server_response* res) {
   const char* request_content_type =
       header_table_get(req->headers, "Content-Type");
@@ -375,15 +373,14 @@ void echoHandler(const struct server_request* req __attribute__((unused)),
   }
 }
 
-void notFoundHandler(const struct server_request* req __attribute__((unused)),
+void notFoundHandler(const struct server_request* req,
                      struct server_response* res) {
   char* response = "HTTP/1.1 404 Not Found\r\n";
   write(res->fd, response, strlen(response));
   res->status = RESPONSE_STATUS_NOT_FOUND;
 }
 
-void methodNotAllowedHandler(const struct server_request* req
-                             __attribute__((unused)),
+void methodNotAllowedHandler(const struct server_request* req,
                              struct server_response* res) {
   // TODO: Send Allow header with allowed methods for the resource
   char* response = "HTTP/1.1 405 Method Not Allowed\r\n";

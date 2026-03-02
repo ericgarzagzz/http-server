@@ -1,6 +1,6 @@
 SHELL = /bin/sh
 CC = gcc
-CFLAGS = -Wall -pedantic -Werror -Wextra -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -static-libasan
+CFLAGS = -Wall -pedantic -Werror -Wextra -Wno-error=unused-parameter -Wno-error=unused-variable -Wno-error=unused-function -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -static-libasan
 LDFLAGS =
 
 BUILDDIR = build
