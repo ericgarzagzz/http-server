@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTTP Server Testbed</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+
+  <h1>HTTP Server — Testbed</h1>
+  <p class="subtitle">Use the sections below to manually verify each feature.</p>
+
+  <!-- Static file links -->
+  <section>
+    <h2>Static file serving (click to open in new tab)</h2>
+    <div class="links">
+      <a href="/"            target="_blank">GET /</a>
+      <a href="/style.css"   target="_blank">GET /style.css</a>
+      <a href="/script.js"   target="_blank">GET /script.js</a>
+      <a href="/favicon.ico" target="_blank">GET /favicon.ico</a>
+      <a href="/missing.html" class="bad" target="_blank">GET /missing.html (404)</a>
+    </div>
+  </section>
+
+  <!-- Path traversal -->
+  <section>
+    <h2>Path traversal (should be blocked)</h2>
+    <div class="links">
+      <a href="/../../../etc/passwd"   class="bad" target="_blank">/../../../etc/passwd</a>
+      <a href="/..%2F..%2Fetc%2Fpasswd" class="bad" target="_blank">/..%2F..%2Fetc%2Fpasswd</a>
+    </div>
+  </section>
+
+  <!-- fetch() log -->
+  <section>
+    <h2>Fetch requests (logged below)</h2>
+    <div class="links">
+      <button id="btn-get-index">GET /</button>
+      <button id="btn-get-css">GET /style.css</button>
+      <button id="btn-get-js">GET /script.js</button>
+      <button id="btn-get-404">GET /does-not-exist.html</button>
+      <button id="btn-post-echo">POST /echo</button>
+      <button id="btn-traversal">GET /../../../etc/passwd</button>
+    </div>
+    <div id="log"></div>
+  </section>
+
+  <script src="/script.js"></script>
+</body>
+</html>
+
