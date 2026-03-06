@@ -9,6 +9,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "content_type.h"
 #include "header_table.h"
 #include "utils.h"
 
@@ -419,8 +420,12 @@ void staticFilesHandler(const struct server_http_context* ctx) {
     return;
   }
 
-  char* response = "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%*s";
-  dprintf(ctx->response->fd, response, file_size, file_size, file_contents);
+  const char* content_type = resolve_content_type(full_path, strlen(full_path));
+
+  char* response =
+      "HTTP/1.1 200 OK\r\nContent-Length: %d\r\nContent-Type: %s\r\n\r\n%*s";
+  dprintf(ctx->response->fd, response, file_size, content_type, file_size,
+          file_contents);
   ctx->response->status = RESPONSE_STATUS_OK;
 }
 

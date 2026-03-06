@@ -34,7 +34,7 @@ Serve files inside a `www/` directory.
 - [X] Serve files from a `www/` directory (e.g. `GET /index.html` -> `./www/index.html`)
 - [X] Default route: `GET /` serves `./www/index.html`
 - [X] Return `404 Not Found` when file does not exist
-- [ ] Add minimal `Content-Type` support by extension (`.html`, `.css`, `.js`, `.png`, `.jpg`, `.ico`, fallback `application/octet-stream`)
+- [X] Add`Content-Type` support by extension
 - [X] Prevent path traversal
 - [ ] Stream file contents to the socket (do not load entire file into memory)
 
