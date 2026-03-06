@@ -5,7 +5,7 @@ LDFLAGS =
 
 BUILDDIR = build
 
-SRCS = main.c header_table.c
+SRCS = main.c header_table.c utils.c
 OBJS = $(patsubst %.c,$(BUILDDIR)/%.o,$(filter-out main.c,$(SRCS)))
 MAIN_OBJ = $(BUILDDIR)/main.o
 

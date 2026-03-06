@@ -1,4 +1,6 @@
 #include <arpa/inet.h>
+#include <assert.h>
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,16 +10,18 @@
 #include <unistd.h>
 
 #include "header_table.h"
+#include "utils.h"
 
 #define BUFFER_SIZE 1024
-
-#define WWW_DIR www
+#define STATIC_FILE_BUFFER_SIZE 1024
 
 enum response_status {
   RESPONSE_STATUS_OK = 200,
-  RESPONSE_STATUS_NOT_FOUND = 404,
+  RESPONSE_STATUS_NO_CONTENT = 204,
   RESPONSE_STATUS_BAD_REQUEST = 400,
+  RESPONSE_STATUS_NOT_FOUND = 404,
   RESPONSE_STATUS_METHOD_NOT_ALLOWED = 405,
+  RESPONSE_STATUS_INTERNAL_SERVER_ERROR = 500,
 };
 
 struct server_request {
@@ -35,18 +39,22 @@ struct server_response {
   int fd;
   enum response_status status;
 };
+struct server_response* server_response_create();
+void server_response_destroy(struct server_response* r);
 
-typedef void (*handler_fn)(const struct server_request*,
-                           struct server_response*);
+struct server_http_context {
+  struct server_request* request;
+  struct server_response* response;
+  const void* data;  // Arbitrary data to mimic middleware funcionality
+};
+struct server_http_context* server_http_context_create();
+void server_http_context_destroy(struct server_http_context* ctx);
 
-void invalidRequestHandler(const struct server_request* req,
-                           struct server_response* res);
-void homeHandler(const struct server_request* req, struct server_response* res);
-void echoHandler(const struct server_request* req, struct server_response* res);
-void notFoundHandler(const struct server_request* req,
-                     struct server_response* res);
-void methodNotAllowedHandler(const struct server_request* req,
-                             struct server_response* res);
+typedef void (*handler_fn)(const struct server_http_context* ctx);
+
+void staticFilesHandler(const struct server_http_context* ctx);
+void notFoundHandler(const struct server_http_context* ctx);
+void methodNotAllowedHandler(const struct server_http_context* ctx);
 
 bool parse_request(const char* request_buff, size_t request_buff_size,
                    struct server_request* request);
@@ -56,7 +64,24 @@ bool parse_request_header(char* request_header_line,
                           size_t request_header_line_size,
                           struct server_request* request);
 
-int main() {
+void normalize_path_to_fs(char* path, size_t path_size);
+
+int main(int argc, char** argv) {
+  if (argc < 3) {
+    goto exit_due_to_invalid_args;
+  }
+
+  if (strcmp(argv[1], "--dir") != 0 || strlen(argv[2]) <= 0) {
+    goto exit_due_to_invalid_args;
+  }
+
+  char* www_dir = argv[2];
+
+  // Request path should already come with leading slash
+  if (www_dir[strlen(www_dir) - 1] == '/') {
+    www_dir[strlen(www_dir) - 1] = '\0';
+  }
+
   int server_fd = socket(AF_INET, SOCK_STREAM, 0);
 
   // Ignore TIME_WAIT and allow to rebind immediately after exiting the server
@@ -113,37 +138,45 @@ int main() {
       memset(buffer, 0, BUFFER_SIZE);
     }
 
-    struct server_request* request = server_request_create();
-    bool valid_request =
-        parse_request(full_request_buffer, current_request_size, request);
+    struct server_http_context* ctx = server_http_context_create();
 
-    struct server_response res = {new_socket, RESPONSE_STATUS_NOT_FOUND};
+    bool valid_request =
+        parse_request(full_request_buffer, current_request_size, ctx->request);
+
+    ctx->response->fd = new_socket;
+    ctx->response->status = RESPONSE_STATUS_NOT_FOUND;
 
     // Manual routing
     if (!valid_request) {
       char* response = "HTTP/1.1 400 Bad Request\r\n";
       write(new_socket, response, strlen(response));
-      res.status = RESPONSE_STATUS_BAD_REQUEST;
+      ctx->response->status = RESPONSE_STATUS_BAD_REQUEST;
     } else {
       handler_fn handler;
 
-      if (strcmp(request->path, "/") == 0) {
-        if (strcmp(request->method, "GET") == 0) {
-          handler = homeHandler;
-        } else {
-          handler = methodNotAllowedHandler;
-        }
-      } else if (strcmp(request->path, "/echo") == 0) {
-        if (strcmp(request->method, "POST") == 0) {
-          handler = echoHandler;
-        } else {
-          handler = methodNotAllowedHandler;
-        }
-      } else {
+      char* normalized_path = strdup(ctx->request->path);
+      normalize_path_to_fs(normalized_path, strlen(normalized_path));
+
+      char full_path_size = strlen(normalized_path) + strlen(www_dir) + 1;
+      char full_path[full_path_size];
+      memcpy(full_path, www_dir, strlen(www_dir));
+      memcpy(full_path + strlen(www_dir), normalized_path,
+             strlen(normalized_path));
+      full_path[full_path_size - 1] = '\0';
+
+      free(normalized_path);
+
+      // WARNING: Avoid calling access() due to TOCTOU race condition
+      int fd = open(full_path, O_RDONLY);
+      if (fd == -1) {
         handler = notFoundHandler;
+      } else {
+        ctx->data = (const void*)full_path;
+        close(fd);
+        handler = staticFilesHandler;
       }
 
-      handler(request, &res);
+      handler(ctx);
     }
 
     time_t now = time(NULL);
@@ -151,10 +184,11 @@ int main() {
     char time_formatted[100];
     strftime(time_formatted, sizeof(time_formatted), "%Y-%m-%d %H:%M:%S", t);
 
-    printf("%s \"%s %s %s\" %d\n", time_formatted, request->method,
-           request->path, request->http_version, res.status);
+    printf("%s \"%s %s %s\" %d\n", time_formatted, ctx->request->method,
+           ctx->request->path, ctx->request->http_version,
+           ctx->response->status);
 
-    server_request_destroy(request);
+    server_http_context_destroy(ctx);
     free(full_request_buffer);
 
     close(new_socket);
@@ -164,6 +198,12 @@ int main() {
                      // terminate on infinite loop
 
   return 0;
+
+exit_due_to_invalid_args:
+  fprintf(stderr,
+          "The program needs --dir [WWW_DIR] to serve static files inside "
+          "[WWW_DIR]\n");
+  return -1;
 }
 
 struct server_request* server_request_create() {
@@ -191,6 +231,35 @@ void server_request_print(struct server_request* r) {
   if (r->body != NULL) {
     printf("Body: %s\n", r->body);
   }
+}
+
+struct server_response* server_response_create() {
+  struct server_response* r = malloc(sizeof(struct server_response));
+  memset(r, 0, sizeof(struct server_response));
+  return r;
+}
+
+void server_response_destroy(struct server_response* r) {
+  if (r == NULL) return;
+
+  free(r);
+}
+
+struct server_http_context* server_http_context_create() {
+  struct server_http_context* ctx = malloc(sizeof(struct server_http_context));
+  memset(ctx, 0, sizeof(struct server_http_context));
+  ctx->request = server_request_create();
+  ctx->response = server_response_create();
+  return ctx;
+}
+
+void server_http_context_destroy(struct server_http_context* ctx) {
+  if (ctx == NULL) return;
+
+  server_request_destroy(ctx->request);
+  server_response_destroy(ctx->response);
+
+  free(ctx);
 }
 
 bool parse_request(const char* request_buff, size_t request_buff_size,
@@ -333,57 +402,42 @@ bool parse_request_header(char* request_header_line,
   return true;
 }
 
-void homeHandler(const struct server_request* req,
-                 struct server_response* res) {
-  char* response =
-      "HTTP/1.1 200 OK\r\nContent-Type: "
-      "text/html\r\n\r\n<html><head><title>Hello "
-      "World</title></head><h1>Hello World Page</h1></html>";
-  write(res->fd, response, strlen(response));
-  res->status = RESPONSE_STATUS_OK;
+void staticFilesHandler(const struct server_http_context* ctx) {
+  const char* full_path = (const char*)ctx->data;
+
+  size_t file_size = 0;
+  char* file_contents = read_entire_file(full_path, &file_size);
+
+  if (file_contents == NULL) {
+    char* response = "HTTP/1.1 500 Internal Server Error\r\n";
+    write(ctx->response->fd, response, strlen(response));
+    ctx->response->status = RESPONSE_STATUS_INTERNAL_SERVER_ERROR;
+    return;
+  } else if (file_size == 0) {
+    char* response = "HTTP/1.1 204 No Content\r\n";
+    write(ctx->response->fd, response, strlen(response));
+    ctx->response->status = RESPONSE_STATUS_NO_CONTENT;
+    return;
+  }
+
+  char* response = "HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n%*s";
+  dprintf(ctx->response->fd, response, file_size, file_size, file_contents);
+  ctx->response->status = RESPONSE_STATUS_OK;
 }
 
-void echoHandler(const struct server_request* req,
-                 struct server_response* res) {
-  const char* request_content_type =
-      header_table_get(req->headers, "Content-Type");
-  char* content_type;
-  if (request_content_type != NULL) {
-    content_type = strdup(request_content_type);
-  } else {
-    content_type = "text/plain";
-  }
-
-  if (req->body == NULL) {
-    dprintf(res->fd, "HTTP/1.1 200 OK\r\n");
-  } else {
-    dprintf(res->fd,
-            "HTTP/1.1 200 OK\r\n"
-            "Content-Type: %s\r\n"
-            "Content-Length: %ld\r\n"
-            "\r\n"
-            "%s",
-            content_type, strlen(req->body), req->body);
-  }
-
-  res->status = RESPONSE_STATUS_OK;
-
-  if (request_content_type != NULL) {
-    free(content_type);
-  }
-}
-
-void notFoundHandler(const struct server_request* req,
-                     struct server_response* res) {
+void notFoundHandler(const struct server_http_context* ctx) {
   char* response = "HTTP/1.1 404 Not Found\r\n";
-  write(res->fd, response, strlen(response));
-  res->status = RESPONSE_STATUS_NOT_FOUND;
+  write(ctx->response->fd, response, strlen(response));
+  ctx->response->status = RESPONSE_STATUS_NOT_FOUND;
 }
 
-void methodNotAllowedHandler(const struct server_request* req,
-                             struct server_response* res) {
+void methodNotAllowedHandler(const struct server_http_context* ctx) {
   // TODO: Send Allow header with allowed methods for the resource
   char* response = "HTTP/1.1 405 Method Not Allowed\r\n";
-  write(res->fd, response, strlen(response));
-  res->status = RESPONSE_STATUS_METHOD_NOT_ALLOWED;
+  write(ctx->response->fd, response, strlen(response));
+  ctx->response->status = RESPONSE_STATUS_METHOD_NOT_ALLOWED;
+}
+
+void normalize_path_to_fs(char* path, size_t path_size) {
+  // TODO: Implement
 }
