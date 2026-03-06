@@ -31,11 +31,11 @@ Improve correctness without turning this into a production server.
 
 Serve files inside a `www/` directory.
 
-- [ ] Serve files from a `www/` directory (e.g. `GET /index.html` -> `./www/index.html`)
-- [ ] Default route: `GET /` serves `./www/index.html`
-- [ ] Return `404 Not Found` when file does not exist
+- [X] Serve files from a `www/` directory (e.g. `GET /index.html` -> `./www/index.html`)
+- [X] Default route: `GET /` serves `./www/index.html`
+- [X] Return `404 Not Found` when file does not exist
 - [ ] Add minimal `Content-Type` support by extension (`.html`, `.css`, `.js`, `.png`, `.jpg`, `.ico`, fallback `application/octet-stream`)
-- [ ] Prevent path traversal
+- [X] Prevent path traversal
 - [ ] Stream file contents to the socket (do not load entire file into memory)
 
 ---

@@ -15,6 +15,10 @@
 #define BUFFER_SIZE 1024
 #define STATIC_FILE_BUFFER_SIZE 1024
 
+#define PATH_MAX 4096
+
+#define INDEX_FILE "index.html"
+
 enum response_status {
   RESPONSE_STATUS_OK = 200,
   RESPONSE_STATUS_NO_CONTENT = 204,
@@ -64,7 +68,8 @@ bool parse_request_header(char* request_header_line,
                           size_t request_header_line_size,
                           struct server_request* request);
 
-void normalize_path_to_fs(char* path, size_t path_size);
+bool resolve_request_path(const char* www_dir, const char* request_path,
+                          char* fs_path, size_t fs_path_size);
 
 int main(int argc, char** argv) {
   if (argc < 3) {
@@ -154,24 +159,18 @@ int main(int argc, char** argv) {
     } else {
       handler_fn handler;
 
-      char* normalized_path = strdup(ctx->request->path);
-      normalize_path_to_fs(normalized_path, strlen(normalized_path));
+      char fs_path[PATH_MAX];
 
-      char full_path_size = strlen(normalized_path) + strlen(www_dir) + 1;
-      char full_path[full_path_size];
-      memcpy(full_path, www_dir, strlen(www_dir));
-      memcpy(full_path + strlen(www_dir), normalized_path,
-             strlen(normalized_path));
-      full_path[full_path_size - 1] = '\0';
+      if (!resolve_request_path(www_dir, ctx->request->path, fs_path,
+                                sizeof(fs_path))) {
+        handler = notFoundHandler;
+      }
 
-      free(normalized_path);
-
-      // WARNING: Avoid calling access() due to TOCTOU race condition
-      int fd = open(full_path, O_RDONLY);
+      int fd = open(fs_path, O_RDONLY);
       if (fd == -1) {
         handler = notFoundHandler;
       } else {
-        ctx->data = (const void*)full_path;
+        ctx->data = (const void*)fs_path;
         close(fd);
         handler = staticFilesHandler;
       }
@@ -438,6 +437,69 @@ void methodNotAllowedHandler(const struct server_http_context* ctx) {
   ctx->response->status = RESPONSE_STATUS_METHOD_NOT_ALLOWED;
 }
 
-void normalize_path_to_fs(char* path, size_t path_size) {
-  // TODO: Implement
+static bool contains_dotdot_segment(const char* p) {
+  if (!p) return true;
+
+  // Treat the string as a sequence of segments separated by '/'
+  const char* s = p;
+  while (*s) {
+    // skip repeated slashes
+    while (*s == '/') s++;
+
+    const char* seg = s;
+    while (*s && *s != '/') s++;
+
+    size_t seg_len = (size_t)(s - seg);
+    if (seg_len == 2 && seg[0] == '.' && seg[1] == '.') return true;
+  }
+  return false;
+}
+
+bool resolve_request_path(const char* www_dir, const char* request_path,
+                          char* fs_path, size_t fs_path_size) {
+  if (!www_dir || !request_path || !fs_path || fs_path_size == 0) return false;
+  if (www_dir[0] == '\0') return false;
+  if (request_path[0] != '/')
+    return false;  // HTTP origin-form paths should start with '/'
+  if (contains_dotdot_segment(request_path)) return false;
+
+  // Determine the "web path" we want under the root (without www_dir yet)
+  // Rule: "/" -> "/index.html"
+  const char* web_path = request_path;
+  char tmp[4096];
+
+  if (strcmp(request_path, "/") == 0) {
+    web_path = "/index.html";
+  } else {
+    size_t len = strlen(request_path);
+    if (len > 0 && request_path[len - 1] == '/') {
+      // append "index.html" to the request_path
+      int w = snprintf(tmp, sizeof(tmp), "%s%s", request_path, INDEX_FILE);
+      if (w < 0 || (size_t)w >= sizeof(tmp)) return false;
+      web_path = tmp;
+    }
+  }
+
+  // Join: www_dir + "/" + web_path (but avoid double slashes)
+  size_t root_len = strlen(www_dir);
+  bool root_ends_with_slash = (root_len > 0 && www_dir[root_len - 1] == '/');
+  bool web_starts_with_slash = (web_path[0] == '/');
+
+  // We want exactly one slash between root and web_path
+  // Example:
+  //   www_dir="/var/www" + web_path="/test" -> "/var/www/test"
+  //   www_dir="/var/www/" + web_path="/test" -> "/var/www/test"
+  //   www_dir="/var/www" + web_path="test" (shouldn't happen here) ->
+  //   "/var/www/test"
+  const char* web_part = web_path;
+  if (root_ends_with_slash && web_starts_with_slash) web_part = web_path + 1;
+
+  int written;
+  if (root_ends_with_slash || web_part[0] == '/') {
+    written = snprintf(fs_path, fs_path_size, "%s%s", www_dir, web_part);
+  } else {
+    written = snprintf(fs_path, fs_path_size, "%s/%s", www_dir, web_part);
+  }
+
+  return written >= 0 && (size_t)written < fs_path_size;
 }
