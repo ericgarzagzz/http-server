@@ -95,6 +95,21 @@ const char* header_table_get(const struct header_table* t, const char* name) {
   return entry->value;
 }
 
+void header_table_foreach(const struct header_table* t,
+                          void (*visit)(const char* name, const char* value,
+                                        void* user_data),
+                          void* user_data) {
+  if (t == NULL || visit == NULL) return;
+
+  for (int i = 0; i < HEADER_TABLE_SIZE; i++) {
+    struct header_entry* entry = t->buckets[i];
+    while (entry != NULL) {
+      visit(entry->name, entry->value, user_data);
+      entry = entry->next;
+    }
+  }
+}
+
 void header_table_print(const struct header_table* t) {
   if (t == NULL) {
     printf("[header_table] NULL\n");

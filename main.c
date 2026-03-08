@@ -11,6 +11,7 @@
 
 #include "content_type.h"
 #include "header_table.h"
+#include "server_response.h"
 #include "utils.h"
 
 #define BUFFER_SIZE 1024
@@ -39,13 +40,6 @@ struct server_request {
 struct server_request* server_request_create();
 void server_request_destroy(struct server_request* r);
 void server_request_print(struct server_request* r);
-
-struct server_response {
-  int fd;
-  enum response_status status;
-};
-struct server_response* server_response_create();
-void server_response_destroy(struct server_response* r);
 
 struct server_http_context {
   struct server_request* request;
@@ -154,9 +148,7 @@ int main(int argc, char** argv) {
 
     // Manual routing
     if (!valid_request) {
-      char* response = "HTTP/1.1 400 Bad Request\r\n";
-      write(new_socket, response, strlen(response));
-      ctx->response->status = RESPONSE_STATUS_BAD_REQUEST;
+      server_response_send_status(ctx->response, RESPONSE_STATUS_BAD_REQUEST);
     } else {
       handler_fn handler;
 
@@ -231,18 +223,6 @@ void server_request_print(struct server_request* r) {
   if (r->body != NULL) {
     printf("Body: %s\n", r->body);
   }
-}
-
-struct server_response* server_response_create() {
-  struct server_response* r = malloc(sizeof(struct server_response));
-  memset(r, 0, sizeof(struct server_response));
-  return r;
-}
-
-void server_response_destroy(struct server_response* r) {
-  if (r == NULL) return;
-
-  free(r);
 }
 
 struct server_http_context* server_http_context_create() {
@@ -409,37 +389,37 @@ void staticFilesHandler(const struct server_http_context* ctx) {
   char* file_contents = read_entire_file(full_path, &file_size);
 
   if (file_contents == NULL) {
-    char* response = "HTTP/1.1 500 Internal Server Error\r\n";
-    write(ctx->response->fd, response, strlen(response));
-    ctx->response->status = RESPONSE_STATUS_INTERNAL_SERVER_ERROR;
+    server_response_send_status(ctx->response,
+                                RESPONSE_STATUS_INTERNAL_SERVER_ERROR);
+    free(file_contents);
     return;
   } else if (file_size == 0) {
-    char* response = "HTTP/1.1 204 No Content\r\n";
-    write(ctx->response->fd, response, strlen(response));
-    ctx->response->status = RESPONSE_STATUS_NO_CONTENT;
+    server_response_send_status(ctx->response, RESPONSE_STATUS_NO_CONTENT);
+    free(file_contents);
     return;
   }
 
-  const char* content_type = resolve_content_type(full_path, strlen(full_path));
+  struct header_table* headers = header_table_create();
 
-  char* response =
-      "HTTP/1.1 200 OK\r\nContent-Length: %d\r\nContent-Type: %s\r\n\r\n%*s";
-  dprintf(ctx->response->fd, response, file_size, content_type, file_size,
-          file_contents);
-  ctx->response->status = RESPONSE_STATUS_OK;
+  const char* content_type = resolve_content_type(full_path, strlen(full_path));
+  if (content_type != NULL) {
+    header_table_add(headers, "Content-Type", content_type);
+  }
+
+  server_response_send(ctx->response, RESPONSE_STATUS_OK, headers,
+                       file_contents, file_size);
+
+  header_table_destroy(headers);
+  free(file_contents);
 }
 
 void notFoundHandler(const struct server_http_context* ctx) {
-  char* response = "HTTP/1.1 404 Not Found\r\n";
-  write(ctx->response->fd, response, strlen(response));
-  ctx->response->status = RESPONSE_STATUS_NOT_FOUND;
+  server_response_send_status(ctx->response, RESPONSE_STATUS_NOT_FOUND);
 }
 
 void methodNotAllowedHandler(const struct server_http_context* ctx) {
-  // TODO: Send Allow header with allowed methods for the resource
-  char* response = "HTTP/1.1 405 Method Not Allowed\r\n";
-  write(ctx->response->fd, response, strlen(response));
-  ctx->response->status = RESPONSE_STATUS_METHOD_NOT_ALLOWED;
+  server_response_send_status(ctx->response,
+                              RESPONSE_STATUS_METHOD_NOT_ALLOWED);
 }
 
 static bool contains_dotdot_segment(const char* p) {
