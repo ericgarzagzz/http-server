@@ -37,4 +37,7 @@ bool server_response_send(struct server_response* response,
 bool server_response_send_status(struct server_response* response,
                                  enum server_response_status status_code);
 
+bool server_response_send_file(struct server_response* response,
+                               const char* path, struct header_table* headers);
+
 #endif /* SERVER_RESPONSE_H */

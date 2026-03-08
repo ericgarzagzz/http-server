@@ -1,10 +1,14 @@
 #include "server_response.h"
 
+#include <assert.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+#include "content_type.h"
+#include "utils.h"
 
 struct send_headers_context {
   struct server_response* response;
@@ -121,4 +125,43 @@ bool server_response_send(struct server_response* response,
 bool server_response_send_status(struct server_response* response,
                                  enum server_response_status status_code) {
   return server_response_send(response, status_code, NULL, NULL, 0);
+}
+
+bool server_response_send_file(struct server_response* response,
+                               const char* path, struct header_table* headers) {
+  assert(response != NULL);
+  assert(path != NULL);
+
+  bool result = false;
+
+  size_t file_size = 0;
+  char* file_contents = read_entire_file(path, &file_size);
+
+  if (file_contents == NULL) {
+    result = server_response_send_status(response,
+                                         RESPONSE_STATUS_INTERNAL_SERVER_ERROR);
+    free(file_contents);
+    return result;
+  } else if (file_size == 0) {
+    result = server_response_send_status(response, RESPONSE_STATUS_NO_CONTENT);
+    free(file_contents);
+    return result;
+  }
+
+  if (headers == NULL) {
+    headers = header_table_create();
+  }
+
+  const char* content_type = resolve_content_type(path, strlen(path));
+  if (content_type != NULL) {
+    header_table_add(headers, "Content-Type", content_type);
+  }
+
+  result = server_response_send(response, RESPONSE_STATUS_OK, headers,
+                                file_contents, file_size);
+
+  header_table_destroy(headers);
+  free(file_contents);
+
+  return result;
 }

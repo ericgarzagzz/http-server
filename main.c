@@ -134,32 +134,7 @@ exit_due_to_invalid_args:
 void staticFilesHandler(const struct server_http_context* ctx) {
   const char* full_path = (const char*)ctx->data;
 
-  size_t file_size = 0;
-  char* file_contents = read_entire_file(full_path, &file_size);
-
-  if (file_contents == NULL) {
-    server_response_send_status(ctx->response,
-                                RESPONSE_STATUS_INTERNAL_SERVER_ERROR);
-    free(file_contents);
-    return;
-  } else if (file_size == 0) {
-    server_response_send_status(ctx->response, RESPONSE_STATUS_NO_CONTENT);
-    free(file_contents);
-    return;
-  }
-
-  struct header_table* headers = header_table_create();
-
-  const char* content_type = resolve_content_type(full_path, strlen(full_path));
-  if (content_type != NULL) {
-    header_table_add(headers, "Content-Type", content_type);
-  }
-
-  server_response_send(ctx->response, RESPONSE_STATUS_OK, headers,
-                       file_contents, file_size);
-
-  header_table_destroy(headers);
-  free(file_contents);
+  server_response_send_file(ctx->response, full_path, NULL);
 }
 
 void notFoundHandler(const struct server_http_context* ctx) {
