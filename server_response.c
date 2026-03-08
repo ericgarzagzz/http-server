@@ -63,7 +63,8 @@ ssize_t server_response_write_all(struct server_response* response,
   return (ssize_t)total_written;
 }
 
-const char* server_response_reason_phrase(int status_code) {
+const char* server_response_reason_phrase(
+    enum server_response_status status_code) {
   switch (status_code) {
     case 200:
       return "OK";
@@ -82,7 +83,8 @@ const char* server_response_reason_phrase(int status_code) {
   }
 }
 
-bool server_response_send(struct server_response* response, int status_code,
+bool server_response_send(struct server_response* response,
+                          enum server_response_status status_code,
                           const struct header_table* headers, const void* body,
                           size_t body_size) {
   if (response == NULL) return false;
@@ -117,6 +119,6 @@ bool server_response_send(struct server_response* response, int status_code,
 }
 
 bool server_response_send_status(struct server_response* response,
-                                 int status_code) {
+                                 enum server_response_status status_code) {
   return server_response_send(response, status_code, NULL, NULL, 0);
 }
