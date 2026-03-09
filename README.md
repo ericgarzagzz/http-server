@@ -36,6 +36,6 @@ Serve files inside a `www/` directory.
 - [X] Return `404 Not Found` when file does not exist
 - [X] Add`Content-Type` support by extension
 - [X] Prevent path traversal
-- [ ] Stream file contents to the socket (do not load entire file into memory)
+- [X] Stream file contents to the socket (do not load entire file into memory)
 
 ---

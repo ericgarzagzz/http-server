@@ -193,9 +193,11 @@ static enum server_request_read_result server_request_read_request_line(
   }
 
   while (true) {
-    const char* unread = reader->buffer + reader->cursor;
+    const char* unread =
+        reader->buffer == NULL ? NULL : reader->buffer + reader->cursor;
     size_t unread_size = reader->buffer_size - reader->cursor;
-    const char* request_line_end = memmem(unread, unread_size, "\r\n", 2);
+    const char* request_line_end =
+        unread_size == 0 ? NULL : memmem(unread, unread_size, "\r\n", 2);
     if (request_line_end != NULL) {
       size_t request_line_size = (size_t)(request_line_end - unread);
       enum server_request_parse_result parse_result = parse_request_line(
@@ -243,9 +245,11 @@ static enum server_request_read_result server_request_read_headers(
   }
 
   while (true) {
-    const char* unread = reader->buffer + reader->cursor;
+    const char* unread =
+        reader->buffer == NULL ? NULL : reader->buffer + reader->cursor;
     size_t unread_size = reader->buffer_size - reader->cursor;
-    const char* header_end = memmem(unread, unread_size, "\r\n", 2);
+    const char* header_end =
+        unread_size == 0 ? NULL : memmem(unread, unread_size, "\r\n", 2);
     if (header_end == NULL) {
       enum server_request_read_result fill_result =
           server_request_reader_fill(reader);
